@@ -38,6 +38,7 @@ import 'package:classipod/features/settings/screens/exclude_directories_screen.d
 import 'package:classipod/features/settings/screens/language_selection_screen.dart';
 import 'package:classipod/features/settings/screens/library_settings_screen.dart';
 import 'package:classipod/features/settings/screens/missing_tracks_screen.dart';
+import 'package:classipod/features/settings/screens/pc_sync_screen.dart';
 import 'package:classipod/features/settings/screens/settings_preferences_screen.dart';
 import 'package:classipod/features/sleep_timer/screens/sleep_timer_screen.dart';
 import 'package:classipod/features/status_bar/controller/status_bar_transition_observer.dart';
@@ -57,6 +58,7 @@ enum Routes {
   deviceColor,
   excludeDirectories,
   missingTracks,
+  pcSync,
   nowPlaying,
   nowPlayingMoreOptions,
   sleepTimer,
@@ -105,6 +107,8 @@ enum Routes {
         return context.localization.deviceColorSettingTitle;
       case missingTracks:
         return context.localization.missingTracksTitle;
+      case pcSync:
+        return 'PC Sync';
       case excludeDirectories:
         return context.localization.excludeDirectoriesScreenTitle;
       case nowPlaying:
@@ -269,6 +273,17 @@ final routerProvider = Provider(
                         pageBuilder: (context, state) =>
                             const CupertinoPage(child: LibrarySettingsScreen()),
                         routes: [
+                          GoRoute(
+                            path: Routes.pcSync.name,
+                            name: Routes.pcSync.name,
+                            parentNavigatorKey: rootNavigatorKey,
+                            pageBuilder: (context, state) =>
+                                const CupertinoPage(
+                                  child: ScreenPageContent(
+                                    child: PcSyncScreen(),
+                                  ),
+                                ),
+                          ),
                           GoRoute(
                             path: Routes.missingTracks.name,
                             name: Routes.missingTracks.name,

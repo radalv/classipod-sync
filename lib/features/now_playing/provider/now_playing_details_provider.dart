@@ -8,6 +8,7 @@ import 'package:classipod/core/repositories/library/library_repository.dart';
 import 'package:classipod/core/services/audio_files_service.dart';
 import 'package:classipod/core/services/audio_player_service.dart';
 import 'package:classipod/core/subsonic/subsonic_controller.dart';
+import 'package:classipod/core/sync/pc_sync_controller.dart';
 import 'package:classipod/features/music/album/providers/album_details_provider.dart';
 import 'package:classipod/features/music/playlist/providers/playlists_provider.dart';
 import 'package:classipod/features/now_playing/models/now_playing_model.dart';
@@ -134,15 +135,17 @@ class NowPlayingDetailsNotifier extends Notifier<NowPlayingModel> {
   }
 
   Future<void> setCurrentMetadataRating(int val) async {
-    if (0 <= val && val <= 5 && state.currentMetadata != null) {
+    // Half stars: 0-10, one wheel step each.
+    if (0 <= val && val <= 10 && state.currentMetadata != null) {
       final newMetadata = state.currentMetadata!.copyWith(rating: val);
       await updateMetadata(newMetadata);
+      ref.read(pcSyncProvider.notifier).onRatingChanged(newMetadata);
     }
   }
 
   Future<void> increaseCurrentMetadataRating() async {
     final int? currentRating = state.currentMetadata?.rating;
-    if (currentRating != null && currentRating < 5) {
+    if (currentRating != null && currentRating < 10) {
       await setCurrentMetadataRating(currentRating + 1);
     }
   }
@@ -173,7 +176,8 @@ class NowPlayingDetailsNotifier extends Notifier<NowPlayingModel> {
       await ref
           .read(subsonicControllerProvider.notifier)
           .updateSong(updatedMetadata);
-    } else if (updatedMetadata.songId != null) {
+    } else if (updatedMetadata.songId != null ||
+        updatedMetadata.filePath != null) {
       await LibraryRepository.updateRating(updatedMetadata);
       ref
           .read(audioFilesServiceProvider.notifier)

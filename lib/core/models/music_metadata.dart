@@ -103,7 +103,7 @@ class MusicMetadata extends HiveObject {
   /// Bool to Indicate that the File is Located On-Device
   final bool isOnDevice;
 
-  /// Rating of the track.
+  /// Rating of the track in half stars (0-10: 7 = 3½ stars).
   final int rating;
 
   final String? lyrics;
@@ -273,7 +273,7 @@ class MusicMetadata extends HiveObject {
               ? Duration(milliseconds: trackDuration!)
               : null,
           artUri: thumbnailPath == null ? null : Uri.file(thumbnailPath!),
-          rating: Rating.newStarRating(RatingStyle.range5stars, rating),
+          rating: Rating.newStarRating(RatingStyle.range5stars, rating ~/ 2),
           extras: {"loadThumbnailUri": true},
         ),
       );
@@ -292,7 +292,7 @@ class MusicMetadata extends HiveObject {
           artUri: thumbnailPath == null
               ? Uri.parse(Constants.defaultNotificationAlbumArtImageUrl)
               : Uri.file(thumbnailPath!),
-          rating: Rating.newStarRating(RatingStyle.range5stars, rating),
+          rating: Rating.newStarRating(RatingStyle.range5stars, rating ~/ 2),
         ),
       );
     }

@@ -303,23 +303,22 @@ void main() {
     );
   }
 
-  test('position and unchanged controls do not write song selection', () async {
+  test('pausing saves the position in the song', () async {
     final box = MemoryPlaybackBox();
     final store = PlaybackSessionStore(box);
     await handler.setSongs([song(0), song(1)]);
     store.attach(handler, () => NowPlayingType.songs);
     await handler.select(1);
-    await store.dispose();
-    final writes = box.writes;
+    await flushEvents();
     player.position = const Duration(seconds: 8);
     player.positions.add(player.position);
     await flushEvents();
     await handler.seek(const Duration(seconds: 9));
     await handler.pause();
+    await flushEvents();
     await store.dispose();
-    expect(box.writes, writes);
     expect(store.read()!.index, 1);
-    expect(box.storedRecords['checkpoint'], isNot(contains('position')));
+    expect(store.read()!.position, const Duration(seconds: 9));
     handler.onCheckpoint = null;
   });
 

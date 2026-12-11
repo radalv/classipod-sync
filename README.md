@@ -1,3 +1,22 @@
+# Classipod Sync
+
+This is a fork of [Classipod](https://github.com/adeeteya/classipod) by Aditya R,
+made by Radalv. It adds syncing with
+[iTunes Bridge](https://github.com/radalv/itunes-bridge), a Windows companion
+for iTunes 10.7:
+
+- copies the music you are missing from the PC, over Wi-Fi or USB
+- sends your plays, skips and ratings back to iTunes
+- resumes the song where you paused it, even after the app restarts
+- keeps the screen fully bright until the phone's own screen timeout
+
+The Android app id is `com.wheelhouse.player`, so it installs next to the
+original Classipod. Download the APK from the [Releases](../../releases) page.
+
+The original README follows.
+
+---
+
 <div align="center">
 
 # 🎵 ClassiPod

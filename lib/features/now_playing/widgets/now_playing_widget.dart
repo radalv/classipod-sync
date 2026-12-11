@@ -4,6 +4,7 @@ import 'package:classipod/core/widgets/marquee_text.dart';
 import 'package:classipod/features/music/album/providers/album_details_provider.dart';
 import 'package:classipod/features/now_playing/provider/now_playing_details_provider.dart';
 import 'package:classipod/features/now_playing/widgets/album_reflective_art.dart';
+import 'package:classipod/features/now_playing/widgets/rating_bar.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,20 +77,28 @@ class NowPlayingWidget extends ConsumerWidget {
                 ),
                 if ((nowPlayingDetails.currentMetadata?.rating ?? 0) != 0)
                   Row(
+                    // Rating is in half stars: 7 = three and a half.
                     children: List.generate(
-                      nowPlayingDetails.currentMetadata?.rating ?? 0,
-                      (index) => Padding(
-                        padding: const EdgeInsets.only(
-                          right: 2,
-                          top: 4,
-                          bottom: 4,
-                        ),
-                        child: Icon(
+                      ((nowPlayingDetails.currentMetadata?.rating ?? 0) + 1) ~/
+                          2,
+                      (index) {
+                        final star = Icon(
                           CupertinoIcons.star_fill,
                           size: 14,
                           color: context.appRatingIconColor,
-                        ),
-                      ),
+                        );
+                        final half =
+                            (index + 1) * 2 >
+                            (nowPlayingDetails.currentMetadata?.rating ?? 0);
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            right: 2,
+                            top: 4,
+                            bottom: 4,
+                          ),
+                          child: half ? halfStar(star) : star,
+                        );
+                      },
                     ),
                   ),
                 if ((nowPlayingDetails.currentMetadata?.rating ?? 0) == 0)

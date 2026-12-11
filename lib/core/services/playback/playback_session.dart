@@ -15,12 +15,16 @@ class PlaybackSession {
   final PlaybackShuffleMode shuffle;
   final LoopMode loop;
 
+  /// Where the current song was (paused or playing) when last saved.
+  final Duration position;
+
   const PlaybackSession({
     required this.ids,
     required this.index,
     required this.type,
     required this.shuffle,
     required this.loop,
+    this.position = Duration.zero,
   });
 
   Map<String, dynamic> toMap() => {
@@ -30,6 +34,7 @@ class PlaybackSession {
     'type': type.name,
     'shuffle': shuffle.name,
     'loop': loop.name,
+    'positionMs': position.inMilliseconds,
   };
 
   static PlaybackSession? decode(dynamic value) {
@@ -46,6 +51,12 @@ class PlaybackSession {
         type: NowPlayingType.values.byName(value['type'] as String),
         shuffle: PlaybackShuffleMode.values.byName(value['shuffle'] as String),
         loop: LoopMode.values.byName(value['loop'] as String),
+        position: Duration(
+          milliseconds: switch (value['positionMs']) {
+            final int ms when ms > 0 => ms,
+            _ => 0,
+          },
+        ),
       );
     } catch (_) {
       return null;
@@ -124,7 +135,8 @@ class PlaybackSessionStore {
           last.index == session.index &&
           last.type == session.type &&
           last.shuffle == session.shuffle &&
-          last.loop == session.loop) {
+          last.loop == session.loop &&
+          last.position == session.position) {
         return;
       }
       try {
@@ -152,6 +164,7 @@ class PlaybackSessionStore {
           'type': session.type.name,
           'shuffle': session.shuffle.name,
           'loop': session.loop.name,
+          'positionMs': session.position.inMilliseconds,
         });
         await box.flush();
         _last = session;
@@ -163,7 +176,15 @@ class PlaybackSessionStore {
     return _pending;
   }
 
+  StreamSubscription<bool>? _playing;
+  Timer? _tick;
+
+  /// How often the position is saved while a song plays.
+  static const positionInterval = Duration(seconds: 10);
+
   void attach(LibraryAudioHandler handler, NowPlayingType Function() type) {
+    _playing?.cancel();
+    _tick?.cancel();
     List<MusicMetadata>? previousSongs;
     List<String> ids = const [];
     void checkpoint() {
@@ -181,15 +202,32 @@ class PlaybackSessionStore {
             type: type(),
             shuffle: handler.logicalQueue.shuffleMode,
             loop: handler.logicalQueue.loopMode,
+            position: handler.playbackState.value.position,
           ),
         ),
       );
     }
 
     handler.onCheckpoint = checkpoint;
+    // Save where the song is: on pause, and every few seconds while playing,
+    // so restarting the app picks up at the same point.
+    _playing = handler.playbackState
+        .map((state) => state.playing)
+        .distinct()
+        .skip(1) // the current state, replayed on listen: nothing changed yet
+        .listen((playing) {
+          _tick?.cancel();
+          if (playing) {
+            _tick = Timer.periodic(positionInterval, (_) => checkpoint());
+          } else {
+            checkpoint();
+          }
+        });
   }
 
   Future<void> dispose() async {
+    await _playing?.cancel();
+    _tick?.cancel();
     await _pending;
   }
 }

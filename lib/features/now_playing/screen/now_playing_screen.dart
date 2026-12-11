@@ -66,22 +66,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         ?.lyrics;
     final bool hasLyrics = lyrics != null && lyrics.trim().isNotEmpty;
 
+    // No seek mode (the diamond bar): one press goes straight to the
+    // stars. Holding the skip buttons still moves through the song.
     if (_bottomBarPage == _NowPlayingBottomBarPage.seekBar) {
-      await _bottomBarPageController.animateToPage(
-        1,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.ease,
-      );
-      setState(() {
-        _bottomBarPage = _NowPlayingBottomBarPage.scrubberBar;
-      });
-    } else if (_bottomBarPage == _NowPlayingBottomBarPage.scrubberBar) {
-      final changed = await _scrubber.commit();
-      if (!mounted) return;
-      if (changed) {
-        await returnToProgressBar();
-        return;
-      }
       await _bottomBarPageController.animateToPage(
         2,
         duration: const Duration(milliseconds: 300),
@@ -500,16 +487,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           ? const [NowPlayingBottomBar(), VolumeBar(), NowPlayingBottomBar()]
           : [
               const NowPlayingBottomBar(),
-              NowPlayingBottomBar(
-                showScrubber: true,
-                scrubberController: _scrubber,
-                scrubberActive:
-                    _bottomBarPage == _NowPlayingBottomBarPage.scrubberBar,
-                onScrubChanged: () {
-                  setState(() {});
-                  restartBarInactivityTimer();
-                },
-              ),
+              const NowPlayingBottomBar(),
               RatingBar(
                 currentRating: nowPlayingDetails.currentMetadata?.rating ?? 0,
                 onRatingClicked: (val) async {

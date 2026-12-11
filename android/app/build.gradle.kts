@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.adeeteya.classipod"
+        applicationId = "com.wheelhouse.player"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -55,7 +55,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            // Without key.properties (a personal build), sign with the debug key.
+            signingConfig = if (keystoreProperties["storeFile"] != null)
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 
@@ -63,7 +65,7 @@ android {
     productFlavors {
         create("production") {
             dimension = "default"
-            resValue("string", "app_name", "Classipod")
+            resValue("string", "app_name", "Classipod Sync")
             applicationIdSuffix = ""
         }
         create("dev") {

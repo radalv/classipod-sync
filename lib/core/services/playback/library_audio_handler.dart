@@ -16,6 +16,41 @@ class LibraryAudioHandler extends BaseAudioHandler {
   bool restoringSession = false;
   VoidCallback? onCheckpoint;
   VoidCallback? onRestoreFailure;
+
+  /// Called once per loaded song when it stops being the current song:
+  /// how far it got, whether it played to the end, and whether the user
+  /// pressed Next. Used for play and skip counts.
+  void Function(
+    MusicMetadata song,
+    Duration position,
+    Duration? duration, {
+    required bool completed,
+    required bool skippedNext,
+  })?
+  onSongEnded;
+  bool _endReported = true;
+
+  void _endCurrent({bool completed = false, bool skippedNext = false}) {
+    if (_endReported || !_sourceLoaded || _songs.isEmpty) return;
+    _endReported = true;
+    if (onSongEnded == null) return;
+    final song = _songs[logicalQueue.index];
+    final duration =
+        player.duration ??
+        (song.trackDuration == null
+            ? null
+            : Duration(milliseconds: song.trackDuration!));
+    try {
+      onSongEnded?.call(
+        song,
+        completed ? (duration ?? player.position) : player.position,
+        duration,
+        completed: completed,
+        skippedNext: skippedNext,
+      );
+    } catch (_) {}
+  }
+
   bool _restoredSongPending = false;
   Duration? _initialPosition;
 
@@ -116,6 +151,7 @@ class LibraryAudioHandler extends BaseAudioHandler {
                   player.processingState != ProcessingState.completed) {
                 return;
               }
+              _endCurrent(completed: true);
               final next = logicalQueue.next(automatic: true);
               if (next == null) {
                 await player.pause();
@@ -170,6 +206,7 @@ class LibraryAudioHandler extends BaseAudioHandler {
   }
 
   Future<void> setSongs(List<MusicMetadata> songs, {bool preload = true}) {
+    _endCurrent();
     _restoredSongPending = false;
     _interruptSeek();
     _wantPlayback = false;
@@ -215,6 +252,7 @@ class LibraryAudioHandler extends BaseAudioHandler {
   Future<void> select(int index, {bool startPlaying = true}) {
     _restoredSongPending = false;
     if (index < 0 || index >= _songs.length) return Future.value();
+    _endCurrent();
     _interruptSeek();
     _wantPlayback = startPlaying;
     _cancelRecovery();
@@ -315,6 +353,7 @@ class LibraryAudioHandler extends BaseAudioHandler {
       );
       if (version != _sourceVersion) return;
       _sourceLoaded = true;
+      _endReported = false;
       _initialPosition = null;
       if (recovering) _lastPosition = _resumePosition;
       _cancelRecovery();
@@ -376,6 +415,7 @@ class LibraryAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> stop() {
+    _endCurrent();
     _interruptSeek();
     _wantPlayback = false;
     _retryTimer?.cancel();
@@ -420,9 +460,10 @@ class LibraryAudioHandler extends BaseAudioHandler {
   @override
   Future<void> skipToNext() {
     final next = logicalQueue.next();
-    return next == null
-        ? Future.value()
-        : select(next, startPlaying: _wantPlayback);
+    if (next == null) return Future.value();
+    // Only a Next that actually leaves the song counts (as a skip or play).
+    _endCurrent(skippedNext: true);
+    return select(next, startPlaying: _wantPlayback);
   }
 
   @override

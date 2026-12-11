@@ -1,6 +1,6 @@
 {
   "@@locale": "no",
-  "appTitle": "Klassipod",
+  "appTitle": "Classipod Sync",
   "menuButtonText": "MENY",
   "audioAccessPermissionTitle": "Tillatelse om lydtilgang som kreves",
   "audioAccessPermissionContent": "Vennligst gi lydfiler tilgang til at vi kan spille av musikkfilene dine.",

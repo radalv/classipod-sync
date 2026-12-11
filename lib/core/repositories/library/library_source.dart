@@ -21,5 +21,13 @@ class LibrarySnapshot {
 
   final List<String> volumes;
 
-  const LibrarySnapshot({required this.songs, required this.volumes});
+  /// True when [songs] is the whole library (PC sync's music folder):
+  /// songs found earlier anywhere else are dropped.
+  final bool complete;
+
+  const LibrarySnapshot({
+    required this.songs,
+    required this.volumes,
+    this.complete = false,
+  });
 }

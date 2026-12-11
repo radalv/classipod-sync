@@ -1,13 +1,13 @@
-name: classipod
+﻿name: classipod
 description: "An iPod Classic-inspired player for local music and Subsonic/Navidrome streaming."
 
 publish_to: 'none'
 
-version: 2.1.0+27
+version: 1.0.0+28
 
 environment:
   sdk: ^3.13.2
-  flutter: 3.47.6
+  flutter: ">=3.47.6"
 
 dependencies:
   audio_service: ^0.18.19

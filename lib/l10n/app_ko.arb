@@ -1,6 +1,6 @@
 {
   "@@locale": "ko",
-  "appTitle": "클래스 포드",
+  "appTitle": "Classipod Sync",
   "menuButtonText": "메뉴",
   "audioAccessPermissionTitle": "오디오 액세스 권한이 필요합니다",
   "audioAccessPermissionContent": "음악 파일을 재생할 수 있도록 오디오 파일 액세스 권한을 부여하십시오.",

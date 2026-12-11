@@ -11,12 +11,14 @@ import 'package:just_audio/just_audio.dart';
 PlaybackSession session({
   List<String> ids = const ['a', 'remote'],
   int index = 1,
+  Duration position = Duration.zero,
 }) => PlaybackSession(
   ids: ids,
   index: index,
   type: NowPlayingType.playlist,
   shuffle: PlaybackShuffleMode.albums,
   loop: LoopMode.all,
+  position: position,
 );
 
 class RecordingBox extends Fake implements Box<dynamic> {
@@ -39,6 +41,40 @@ class RecordingBox extends Fake implements Box<dynamic> {
 }
 
 void main() {
+  test('the position in the song is saved and read back', () async {
+    final box = RecordingBox();
+    final store = PlaybackSessionStore(box);
+    await store.save(session(position: const Duration(seconds: 83)));
+    expect(store.read()!.position, const Duration(seconds: 83));
+    // A new position on the same song is a small checkpoint write only.
+    final queueWrites = box.writes
+        .where((k) => '$k'.startsWith('queue-'))
+        .length;
+    await store.save(session(position: const Duration(seconds: 95)));
+    expect(
+      PlaybackSessionStore(box).read()!.position,
+      const Duration(seconds: 95),
+    );
+    expect(
+      box.writes.where((k) => '$k'.startsWith('queue-')),
+      hasLength(queueWrites),
+    );
+  });
+
+  test('sessions saved before positions existed start at zero', () {
+    expect(
+      PlaybackSession.decode({
+        'version': 1,
+        'ids': ['a'],
+        'index': 0,
+        'type': 'songs',
+        'shuffle': 'off',
+        'loop': 'off',
+      })!.position,
+      Duration.zero,
+    );
+  });
+
   test('large queues are written once, selections stay small', () async {
     final box = RecordingBox();
     final store = PlaybackSessionStore(box);
@@ -52,7 +88,6 @@ void main() {
       hasLength(1),
     );
     expect(box.storedRecords['checkpoint'], isNot(contains('ids')));
-    expect(box.storedRecords['checkpoint'], isNot(contains('position')));
     expect(store.read()!.index, 9);
     final writes = box.writes.length;
     await store.save(session(ids: ids, index: 9));

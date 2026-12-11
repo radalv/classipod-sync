@@ -8,8 +8,10 @@ import 'package:classipod/core/providers/filtered_audio_files_provider.dart';
 import 'package:classipod/core/services/playback/library_audio_handler.dart';
 import 'package:classipod/core/services/playback/playback_session.dart';
 import 'package:classipod/core/subsonic/subsonic_controller.dart';
+import 'package:classipod/core/sync/pc_sync_controller.dart';
 import 'package:classipod/features/music/album/models/album_model.dart';
 import 'package:classipod/features/music/playlist/models/playlist_model.dart';
+import 'package:classipod/features/music/songs/provider/songs_provider.dart';
 import 'package:classipod/features/now_playing/models/now_playing_model.dart';
 import 'package:classipod/features/now_playing/provider/now_playing_details_provider.dart';
 import 'package:classipod/features/settings/controller/settings_preferences_controller.dart';
@@ -44,6 +46,8 @@ final libraryAudioHandlerProvider = Provider<LibraryAudioHandler>((ref) {
     ),
     (_, _) => _reconcileLibrary(ref, handler),
   );
+  // Play and skip counts for songs from the PC (two-way sync).
+  handler.onSongEnded = ref.read(pcSyncProvider.notifier).onSongEnded;
   ref.onDispose(() => unawaited(handler.dispose()));
   return handler;
 });
@@ -53,8 +57,9 @@ void _reconcileLibrary(Ref ref, LibraryAudioHandler handler) {
   final now = ref.read(nowPlayingDetailsProvider);
   final remote = ref.read(subsonicControllerProvider).value;
   final library = ref.read(filteredAudioFilesProvider).value;
+  // The "all songs" queue plays in the order the Songs screen shows (by name).
   final songs = now.nowPlayingType == NowPlayingType.songs && library != null
-      ? library.toList()
+      ? ref.read(songsProvider)
       : now.metadataList;
   final retained = songs
       .where(
@@ -115,7 +120,8 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
           : null;
       if (savedSession != null && session == null) await store?.clear();
       final restored = session?.resolve(library);
-      final songs = restored?.songs ?? library;
+      final List<MusicMetadata> songs =
+          restored?.songs ?? ref.read<List<MusicMetadata>>(songsProvider);
       ref
           .read(nowPlayingDetailsProvider.notifier)
           .setNewMetadataList(
@@ -125,7 +131,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
       await handler.restoreSongs(
         songs,
         index: restored?.index ?? 0,
-        position: Duration.zero,
+        position: session?.position ?? Duration.zero,
         resetOnFailure: session != null,
       );
       if (session != null) {
@@ -164,9 +170,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
   ) async {
     await store?.clear();
     if (!ref.mounted) return;
-    final library =
-        ref.read(filteredAudioFilesProvider).value?.toList() ??
-        <MusicMetadata>[];
+    final library = ref.read(songsProvider);
     ref
         .read(nowPlayingDetailsProvider.notifier)
         .setNewMetadataList(
@@ -232,9 +236,7 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
       if (ref.read(nowPlayingDetailsProvider).nowPlayingType !=
               NowPlayingType.songs ||
           ref.read(nowPlayingDetailsProvider).metadataList.isEmpty) {
-        await setAudioSource(
-          musicMetadataList: ref.read(filteredAudioFilesProvider).requireValue,
-        );
+        await setAudioSource(musicMetadataList: ref.read(songsProvider));
       }
 
       await setShuffleMode(PlaybackShuffleMode.songs);
@@ -367,12 +369,12 @@ class AudioPlayerServiceNotifier extends AsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       //If Album or Playlist is being played then Switch to original List of Songs
-      if (ref.read(nowPlayingDetailsProvider).nowPlayingType !=
-              NowPlayingType.songs ||
-          ref.read(nowPlayingDetailsProvider).metadataList.isEmpty) {
-        await setAudioSource(
-          musicMetadataList: ref.read(filteredAudioFilesProvider).requireValue,
-        );
+      // Play in the order the Songs screen shows, so "N of M" matches it.
+      final songs = ref.read(songsProvider);
+      final now = ref.read(nowPlayingDetailsProvider);
+      if (now.nowPlayingType != NowPlayingType.songs ||
+          !listEquals(now.metadataList, songs)) {
+        await setAudioSource(musicMetadataList: songs);
       }
 
       //In case the same song is already playing

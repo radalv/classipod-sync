@@ -21,9 +21,16 @@ class LibraryRepository {
   final ReadTags readTags;
   final Future<void> Function()? closeReader;
   final void Function()? selectSource;
+
+  /// Changes a song before it is saved (PC sync: ratings from the PC).
+  final Future<MusicMetadata Function(MusicMetadata)?> Function()? adjust;
+
+  /// Runs after each load with all songs (PC sync: its playlists).
+  final Future<void> Function(Iterable<MusicMetadata>)? afterLoad;
   bool forceNextScan = false;
   bool _refreshNextScan = false;
   Future<List<MusicMetadata>>? _pending;
+  Future<List<MusicMetadata>>? _queued;
 
   LibraryRepository({
     required this.artworkDirectory,
@@ -31,6 +38,8 @@ class LibraryRepository {
     required this.readTags,
     this.closeReader,
     this.selectSource,
+    this.adjust,
+    this.afterLoad,
   });
 
   void requestRescan() {
@@ -45,7 +54,18 @@ class LibraryRepository {
   }
 
   Future<List<MusicMetadata>> load(void Function(LibraryProgress) report) {
-    return _pending ??= _load(report).whenComplete(() => _pending = null);
+    final running = _pending;
+    if (running == null) {
+      return _pending = _load(report).whenComplete(() => _pending = null);
+    }
+    // Files may have changed since the running load looked: load again
+    // once it is done (callers waiting meanwhile share that next load).
+    return _queued ??= running
+        .then<void>((_) {}, onError: (Object _) {})
+        .then((_) {
+          _queued = null;
+          return load(report);
+        });
   }
 
   /// Used by MediaStore discovery for the Android 2.0 cache reset.
@@ -85,6 +105,16 @@ class LibraryRepository {
       for (final dynamic value in saved?['records'] as List? ?? [])
         Map<String, dynamic>.from(value as Map),
     ];
+    // Ratings saved before half stars were whole stars (0-5): convert
+    // them once to half stars (0-10).
+    if (saved != null && saved['halfStars'] != true) {
+      for (final row in oldRecords) {
+        final song = row['music'] as MusicMetadata;
+        if (song.rating > 0) {
+          row['music'] = song.copyWith(rating: song.rating * 2);
+        }
+      }
+    }
     final oldByUri = {for (final row in oldRecords) row['uri']: row};
     final oldByPath = {
       for (final row in oldRecords)
@@ -205,6 +235,12 @@ class LibraryRepository {
         loaded++;
         emit(LibraryPhase.metadata);
       }
+      final change = await adjust?.call();
+      if (change != null) {
+        for (final row in records) {
+          row['music'] = change(row['music'] as MusicMetadata);
+        }
+      }
       artworkTotal = records.where((row) => row['hasCover'] == true).length;
       emit(LibraryPhase.artwork);
       final active = records
@@ -213,13 +249,18 @@ class LibraryRepository {
       final activeIds = active.map((song) => song.identity).toSet();
       for (final old in oldRecords) {
         final song = old['music'] as MusicMetadata;
-        if (!activeIds.contains(song.identity) &&
+        if (!snapshot.complete &&
+            !activeIds.contains(song.identity) &&
             !snapshot.volumes.contains(song.sourceVolume)) {
           records.add(old);
         }
       }
       emit(LibraryPhase.saving);
-      await box.put('snapshot', {'version': cacheVersion, 'records': records});
+      await box.put('snapshot', {
+        'version': cacheVersion,
+        'halfStars': true,
+        'records': records,
+      });
       await box.flush();
       final allSongs = records.map((row) => row['music'] as MusicMetadata);
       final byId = {for (final song in allSongs) song.identity: song};
@@ -240,6 +281,7 @@ class LibraryRepository {
         );
       }
       await playlists.flush();
+      await afterLoad?.call(allSongs);
       forceNextScan = false;
       _refreshNextScan = false;
       emit(LibraryPhase.complete);

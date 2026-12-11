@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:battery_plus/battery_plus.dart';
 import 'package:classipod/core/constants/app_palette.dart';
 import 'package:classipod/core/theme/ipod_gradients.dart';
@@ -6,11 +8,34 @@ import 'package:classipod/features/status_bar/model/battery_model.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class BatteryIndicator extends ConsumerWidget {
+class BatteryIndicator extends ConsumerStatefulWidget {
   const BatteryIndicator({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BatteryIndicator> createState() => _BatteryIndicatorState();
+}
+
+class _BatteryIndicatorState extends ConsumerState<BatteryIndicator> {
+  Timer? _refresh;
+
+  @override
+  void initState() {
+    super.initState();
+    // The level changes without a charging event: read it each minute.
+    _refresh = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => ref.invalidate(batteryDetailsControllerProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final batteryDetails = ref.watch(batteryDetailsControllerProvider);
     return batteryDetails.when(
       data: (data) => BatteryIndicatorWidget(batteryDetails: data),

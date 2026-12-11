@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 enum _LibrarySettingsItems {
+  pcSync,
   subsonic,
   configureSubsonic,
   hideLocalMusic,
@@ -28,6 +29,7 @@ enum _LibrarySettingsItems {
   excludeDirectories;
 
   String title(BuildContext context) => switch (this) {
+    pcSync => 'PC Sync',
     subsonic => context.localization.subsonicTitle,
     preventDuplicateTracks => context.localization.preventDuplicateTracksTitle,
     hideLocalMusic => context.localization.hideLocalMusicTitle,
@@ -39,6 +41,7 @@ enum _LibrarySettingsItems {
   };
 
   SplitScreenType get preview => switch (this) {
+    pcSync => SplitScreenType.librarySettings,
     subsonic || configureSubsonic => SplitScreenType.subsonic,
     hideLocalMusic => SplitScreenType.hideLocalMusic,
     preventDuplicateTracks => SplitScreenType.preventDuplicateTracks,
@@ -83,6 +86,9 @@ class _LibrarySettingsScreenState extends ConsumerState<LibrarySettingsScreen>
     try {
       setState(() => selectedDisplayItem = displayItems.indexOf(item));
       switch (item) {
+        case _LibrarySettingsItems.pcSync:
+          context.goNamed(Routes.pcSync.name);
+          break;
         case _LibrarySettingsItems.subsonic:
           final controller = ref.read(subsonicControllerProvider.notifier);
           final enabled =

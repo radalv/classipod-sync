@@ -1,6 +1,6 @@
 {
   "@@locale": "th",
-  "appTitle": "ชั้นเรียน",
+  "appTitle": "Classipod Sync",
   "menuButtonText": "เมนู",
   "audioAccessPermissionTitle": "ต้องได้รับอนุญาตการเข้าถึงเสียง",
   "audioAccessPermissionContent": "โปรดให้การเข้าถึงไฟล์เสียงเพื่อให้เราเล่นไฟล์เพลงของคุณ",

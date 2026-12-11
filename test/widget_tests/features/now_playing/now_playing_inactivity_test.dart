@@ -13,7 +13,6 @@ import 'package:classipod/features/now_playing/models/now_playing_model.dart';
 import 'package:classipod/features/now_playing/provider/now_playing_details_provider.dart';
 import 'package:classipod/features/now_playing/screen/now_playing_screen.dart';
 import 'package:classipod/features/now_playing/widgets/now_playing_bottom_bar.dart';
-import 'package:classipod/features/now_playing/widgets/scrubber_bar.dart';
 import 'package:classipod/features/now_playing/widgets/shuffle_segmented_control.dart';
 import 'package:classipod/features/settings/controller/settings_preferences_controller.dart';
 import 'package:classipod/features/settings/models/click_wheel_sensitivity.dart';
@@ -86,7 +85,7 @@ class _Details extends NowPlayingDetailsNotifier {
   Future<void> increaseCurrentMetadataRating() async {
     ratingIncreases++;
     await setCurrentMetadataRating(
-      ((state.currentMetadata?.rating ?? 0) + 1).clamp(0, 5),
+      ((state.currentMetadata?.rating ?? 0) + 1).clamp(0, 10),
     );
   }
 
@@ -94,7 +93,7 @@ class _Details extends NowPlayingDetailsNotifier {
   Future<void> decreaseCurrentMetadataRating() async {
     ratingDecreases++;
     await setCurrentMetadataRating(
-      ((state.currentMetadata?.rating ?? 0) - 1).clamp(0, 5),
+      ((state.currentMetadata?.rating ?? 0) - 1).clamp(0, 10),
     );
   }
 
@@ -272,7 +271,6 @@ void main() {
             .read(nowPlayingDetailsProvider.notifier)
             .setCurrentMetadataRating(3);
         await input(tester, DeviceAction.select);
-        await input(tester, DeviceAction.select);
         await input(
           tester,
           forward ? DeviceAction.rotateForward : DeviceAction.rotateBackward,
@@ -320,7 +318,6 @@ void main() {
   ) async {
     await mount(tester);
     await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.select);
     await input(tester, DeviceAction.rotateForward);
     await input(tester, DeviceAction.rotateBackward);
     await input(tester, DeviceAction.select);
@@ -365,7 +362,6 @@ void main() {
     expect(settings.decreases, 1);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    await input(tester, DeviceAction.select);
     await input(tester, DeviceAction.select);
     wheelGesture(true);
     await input(tester, DeviceAction.rotateForward);
@@ -460,146 +456,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('scrubbing previews and seeks once one second after release', (
-    tester,
-  ) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    wheelGesture(true);
-    await input(tester, DeviceAction.rotateForward);
-    await input(tester, DeviceAction.rotateForward);
-    await input(tester, DeviceAction.rotateBackward);
-    final bar = tester
-        .widgetList<NowPlayingBottomBar>(find.byType(NowPlayingBottomBar))
-        .firstWhere((bar) => bar.showScrubber);
-    expect(bar.scrubberController?.position, 21);
-    expect(find.text('0:21'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
-    expect(audio.seeks, isEmpty);
-    expect(controller(tester).page, 1);
-    wheelGesture(false);
-    await tester.pump(const Duration(milliseconds: 999));
-    expect(audio.seeks, isEmpty);
-    await tester.pump(const Duration(milliseconds: 1));
-    expect(audio.seeks, [21]);
-    await input(tester, DeviceAction.select);
-    expect(controller(tester).page, 0);
-    expect(audio.seeks, [21]);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('a new gesture cancels the release countdown', (tester) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    wheelGesture(true);
-    await input(tester, DeviceAction.rotateForward);
-    wheelGesture(false);
-    await tester.pump(const Duration(milliseconds: 800));
-    wheelGesture(true);
-    await tester.pump(const Duration(seconds: 2));
-    expect(audio.seeks, isEmpty);
-    await input(tester, DeviceAction.rotateForward);
-    wheelGesture(false);
-    await tester.pump(const Duration(seconds: 1));
-    expect(audio.seeks, [22]);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('OK awaits the pending seek before returning to progress', (
-    tester,
-  ) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.rotateForward);
-    audio.seekCompletion = Completer<void>();
-    await input(tester, DeviceAction.select);
-    expect(audio.seeks, [21]);
-    expect(controller(tester).page, 1);
-    audio.seekCompletion!.complete();
-    await tester.pumpAndSettle();
-    expect(controller(tester).page, 0);
-    await tester.pump(const Duration(seconds: 2));
-    expect(audio.seeks, [21]);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('reversing to the original position still advances to rating', (
-    tester,
-  ) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.rotateForward);
-    await input(tester, DeviceAction.rotateBackward);
-    await input(tester, DeviceAction.select);
-    expect(audio.seeks, isEmpty);
-    expect(controller(tester).page, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('disposing cancels an uncommitted scrub', (tester) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.rotateForward);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 2));
-    expect(audio.seeks, isEmpty);
-  });
-
-  testWidgets('changing track cancels an uncommitted scrub', (tester) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.rotateForward);
-    (container.read(nowPlayingDetailsProvider.notifier) as _Details)
-        .changeTrack();
-    await tester.pump(const Duration(seconds: 2));
-    expect(audio.seeks, isEmpty);
-    await input(tester, DeviceAction.select);
-    expect(controller(tester).page, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('scrub targets clamp to track boundaries', (tester) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    final scrubber = tester
-        .widget<ScrubberBar>(find.byType(ScrubberBar))
-        .controller!;
-    scrubber.step(-100);
-    await tester.pump(const Duration(seconds: 1));
-    expect(audio.seeks, [0]);
-    scrubber.step(500);
-    await tester.pump(const Duration(seconds: 1));
-    expect(audio.seeks, [0, 60]);
-    expect(audio._playbackToggles, 0);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('scrubber long press also waits one second after release', (
-    tester,
-  ) async {
-    await mount(tester);
-    await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.seekForwardLongPress);
-    await tester.pump(const Duration(seconds: 2));
-    expect(audio.seeks, isEmpty);
-    await container
-        .read(deviceButtonsServiceProvider.notifier)
-        .setDeviceAction(DeviceAction.longPressEnd);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 999));
-    expect(audio.seeks, isEmpty);
-    await tester.pump(const Duration(milliseconds: 1));
-    expect(audio.seeks, hasLength(1));
-    expect(audio.seeks.single, greaterThan(20));
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
+  // Center presses -> page: 1 -> rating (2), 2 -> shuffle (3).
   for (final entry in {
-    'seeker': 1,
-    'rating': 2,
-    'shuffle': 3,
-    'volume': 1,
-    'shuffle without lyrics': 3,
+    'rating': (presses: 1, page: 2),
+    'shuffle': (presses: 2, page: 3),
+    'volume': (presses: 0, page: 1),
+    'shuffle without lyrics': (presses: 2, page: 3),
   }.entries) {
     testWidgets(
       '${entry.key} returns after four seconds in one forward slide',
@@ -608,19 +470,20 @@ void main() {
         if (entry.key == 'volume') {
           await input(tester, DeviceAction.rotateForward);
         } else {
-          for (var i = 0; i < entry.value; i++) {
+          for (var i = 0; i < entry.value.presses; i++) {
             await input(tester, DeviceAction.select);
           }
         }
+        final page = entry.value.page;
         final pager = controller(tester);
-        expect(pager.page, entry.value.toDouble());
+        expect(pager.page, page.toDouble());
         await tester.pump(const Duration(milliseconds: 3999));
-        expect(pager.page, entry.value.toDouble());
+        expect(pager.page, page.toDouble());
         await tester.pump(const Duration(milliseconds: 1));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 150));
-        expect(pager.page, greaterThan(entry.value));
-        expect(pager.page, lessThan(entry.value + 1));
+        expect(pager.page, greaterThan(page));
+        expect(pager.page, lessThan(page + 1));
         final progressBars = tester.widgetList<NowPlayingBottomBar>(
           find.byType(NowPlayingBottomBar),
         );
@@ -630,7 +493,7 @@ void main() {
         expect(pager.page, 0);
         // The normal sequence is restored after the temporary return page.
         await input(tester, DeviceAction.select);
-        expect(pager.page, 1);
+        expect(pager.page, 2);
         await tester.pumpWidget(const SizedBox.shrink());
         expect(tester.takeException(), isNull);
       },
@@ -641,7 +504,7 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       await input(tester, DeviceAction.select);
     }
     await tester.pump(const Duration(seconds: 10));
@@ -660,7 +523,6 @@ void main() {
   testWidgets('wheel input resets rating inactivity', (tester) async {
     await mount(tester);
     await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.select);
     await tester.pump(const Duration(seconds: 3));
     await input(tester, DeviceAction.rotateForward);
     await tester.pump(const Duration(seconds: 3));
@@ -677,7 +539,7 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       await input(tester, DeviceAction.select);
     }
     PlaybackShuffleMode selection() => tester
@@ -706,12 +568,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final page in [0, 1, 2, 4]) {
-    testWidgets('seek buttons retain playback behavior on page $page', (
+  for (final presses in [0, 1, 3]) {
+    testWidgets('seek buttons retain playback behavior after $presses presses', (
       tester,
     ) async {
       await mount(tester);
-      for (var i = 0; i < page; i++) {
+      for (var i = 0; i < presses; i++) {
         await input(tester, DeviceAction.select);
       }
       await input(tester, DeviceAction.seekForward);
@@ -724,7 +586,7 @@ void main() {
 
   testWidgets('shuffle selection is applied on inactivity', (tester) async {
     await mount(tester);
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       await input(tester, DeviceAction.select);
     }
     await input(tester, DeviceAction.rotateForward);
@@ -742,7 +604,6 @@ void main() {
       tester,
     ) async {
       await mount(tester);
-      await input(tester, DeviceAction.select);
       await input(tester, DeviceAction.select);
       await tester.pump(const Duration(seconds: 3));
       if (touchInput) {
@@ -771,7 +632,6 @@ void main() {
   ) async {
     await mount(tester);
     await input(tester, DeviceAction.select);
-    await input(tester, DeviceAction.select);
     await tester.pump(const Duration(seconds: 4));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
@@ -779,7 +639,7 @@ void main() {
         .read(deviceButtonsServiceProvider.notifier)
         .setDeviceAction(DeviceAction.select);
     await tester.pumpAndSettle();
-    expect(controller(tester).page, 1);
+    expect(controller(tester).page, 2);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });

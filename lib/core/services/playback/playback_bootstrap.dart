@@ -5,7 +5,7 @@ Future<void> initializeMediaSession(AudioHandler handler) async {
     builder: () => handler,
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'classipod',
-      androidNotificationChannelName: 'ClassiPod Audio playback',
+      androidNotificationChannelName: 'Classipod Sync playback',
       androidNotificationChannelDescription:
           'Notification to control the currently playing music files',
       androidNotificationOngoing: true,
