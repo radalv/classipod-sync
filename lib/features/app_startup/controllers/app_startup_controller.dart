@@ -12,19 +12,12 @@ import 'package:classipod/features/settings/controller/settings_preferences_cont
 import 'package:classipod/features/settings/models/exclude_directory_model.dart';
 import 'package:classipod/hive/hive_registrar.g.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 
 final appStartupControllerProvider = FutureProvider<void>((ref) async {
   await Future.wait([
-    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) ...[
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
-      ]),
-    ],
     if (!kIsWeb) ref.watch(deviceDirectoryProvider.future),
     ref.watch(sharedPreferencesWithCacheProvider.future),
     Hive.initFlutter("ClassiPod"),

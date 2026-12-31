@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 /// is advertised.
 abstract final class Credits {
   /// Classipod Sync's version. Keep in step with pubspec.yaml (a test checks).
-  static const version = '1.0.0';
+  static const version = '1.1.0';
   static const author = 'Radalv';
   static const authorCopyright = 'Classipod Sync: Copyright (c) 2026, Radalv.';
 

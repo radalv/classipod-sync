@@ -9,6 +9,8 @@ for iTunes 10.7:
 - sends your plays, skips and ratings back to iTunes
 - resumes the song where you paused it, even after the app restarts
 - keeps the screen fully bright until the phone's own screen timeout
+- on a tablet held sideways, shows the iPod on the left and the album art of the
+  current song, with its reflection, on the right
 
 The Android app id is `com.wheelhouse.player`, so it installs next to the
 original Classipod. Download the APK from the [Releases](../../releases) page.
