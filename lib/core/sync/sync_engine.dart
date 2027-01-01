@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:classipod/core/sync/sync_data.dart';
+import 'package:classipod/core/utils/name_order.dart';
 
 const syncPort = 47800;
 const discoveryPort = 47801;
@@ -231,7 +232,10 @@ class SyncEngine {
         ..openBatch = {}
         ..openBatchId = null
         ..ratings = {}
-        ..playCounts = {};
+        ..playCounts = {}
+        ..skipCounts = {}
+        ..playDates = {}
+        ..sortNames = {};
     }
     data
       ..pcId = j['pcId'] as String
@@ -269,7 +273,8 @@ class SyncEngine {
     final rel = data.relativePath(filePath);
     final id = rel == null ? null : data.idForPath(rel);
     if (id == null) return false;
-    data.log.putIfAbsent(id, PendingStat.new).rating = halfStars.clamp(0, 10) * 10;
+    data.log.putIfAbsent(id, PendingStat.new).rating =
+        halfStars.clamp(0, 10) * 10;
     return true;
   }
 
@@ -304,6 +309,7 @@ class SyncEngine {
     _check(res.$1);
     final sent = data.openBatch.length;
     data
+      ..addConfirmed(data.openBatch)
       ..openBatchId = null
       ..openBatch = {};
     await save();
@@ -449,9 +455,7 @@ class SyncEngine {
         for (final p in playlists) {
           final file = _safePath(p['file'] as String?);
           if (file == null || file.contains('/')) continue;
-          await File(_abs(root, file)).writeAsString(
-            p['m3u'] as String? ?? '',
-          );
+          await File(_abs(root, file)).writeAsString(p['m3u'] as String? ?? '');
           written.add(file);
         }
       }
@@ -471,6 +475,27 @@ class SyncEngine {
         ..playCounts = {
           for (final t in tracks)
             t['id'] as String: (t['playCount'] as num?)?.toInt() ?? 0,
+        }
+        ..skipCounts = {
+          for (final t in tracks)
+            t['id'] as String: (t['skipCount'] as num?)?.toInt() ?? 0,
+        }
+        ..playDates = {
+          for (final t in tracks)
+            t['id'] as String: ?DateTime.tryParse(
+              t['playDate'] as String? ?? '',
+            ),
+        }
+        ..sortNames = {
+          for (final t in tracks)
+            if (SortNames(
+                  name: t['sortName'] as String?,
+                  artist: t['sortArtist'] as String?,
+                  albumArtist: t['sortAlbumArtist'] as String?,
+                  album: t['sortAlbum'] as String?,
+                )
+                case final names when !names.isEmpty)
+              t['id'] as String: names,
         }
         ..lastSync = DateTime.now().toUtc()
         ..lastResult = failed.isEmpty
@@ -492,9 +517,7 @@ class SyncEngine {
           'totalBytes': ?space?.$2,
         },
       );
-      progress(
-        SyncProgress('done', done: downloaded, total: todo.length),
-      );
+      progress(SyncProgress('done', done: downloaded, total: todo.length));
       return SyncResult(
         downloaded: downloaded,
         deleted: deleted,

@@ -7,10 +7,12 @@ for iTunes 10.7:
 
 - copies the music you are missing from the PC, over Wi-Fi or USB
 - sends your plays, skips and ratings back to iTunes
+- sorts songs, artists and albums like iTunes, with the sort names set there
 - resumes the song where you paused it, even after the app restarts
 - keeps the screen fully bright until the phone's own screen timeout
 - on a tablet held sideways, shows the iPod on the left and the album art of the
-  current song, with its reflection, on the right
+  current song, with its reflection, on the right, and its plays, skips, last
+  played and rating below
 
 The Android app id is `com.wheelhouse.player`, so it installs next to the
 original Classipod. Download the APK from the [Releases](../../releases) page.

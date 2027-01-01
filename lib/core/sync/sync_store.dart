@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:classipod/core/constants/constants.dart';
 import 'package:classipod/core/models/music_metadata.dart';
 import 'package:classipod/core/sync/sync_data.dart';
+import 'package:classipod/core/utils/name_order.dart';
 import 'package:classipod/features/music/playlist/models/playlist_model.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -39,15 +40,17 @@ class SyncStore {
     });
   }
 
-  /// Sets the phone's rating for songs that came from the PC: the
-  /// phone's own unsent change if there is one, else the PC's rating.
+  /// For songs that came from the PC: sets how iTunes sorts them, and the
+  /// rating (the phone's own unsent change if there is one, else the PC's).
   static MusicMetadata adjust(SyncData data, MusicMetadata song) {
     final rel = data.relativePath(song.filePath);
     final id = rel == null ? null : data.idForPath(rel);
     final stars = id == null ? null : data.halfStarsFor(id);
-    return stars == null || stars == song.rating
+    final sortNames = data.sortNames[id] ?? SortNames.none;
+    return (stars == null || stars == song.rating) &&
+            sortNames == song.sortNames
         ? song
-        : song.copyWith(rating: stars);
+        : song.copyWith(rating: stars, sortNames: sortNames);
   }
 
   /// Creates or updates the PC's playlists in Classipod's playlists.

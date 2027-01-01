@@ -62,16 +62,24 @@ List<AlbumModel> buildAlbumDetails(Iterable<MusicMetadata> metadataList) {
   }).toList();
 
   // Sort by album name, using artist names to break ties.
-  albumDetails.sort((a, b) {
-    final albumComparison = compareNames(a.albumName, b.albumName);
-    if (albumComparison != 0) return albumComparison;
-    return compareNames(a.albumArtistName, b.albumArtistName);
-  });
+  final sortedAlbums = sortedByKeys(
+    albumDetails,
+    (album) => [
+      sortKey(album.albumName, album.sortName),
+      sortKey(
+        album.albumArtistName,
+        album.albumSongs
+            .map((song) => song.sortNames.albumArtist)
+            .nonNulls
+            .firstOrNull,
+      ),
+    ],
+  );
 
   // Sort the songs in each album by disc number, then track number.
-  for (final album in albumDetails) {
+  for (final album in sortedAlbums) {
     album.albumSongs.sort(compareAlbumTracks);
   }
 
-  return albumDetails;
+  return sortedAlbums;
 }

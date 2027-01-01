@@ -2,6 +2,7 @@ import 'package:classipod/core/extensions/build_context_extensions.dart';
 import 'package:classipod/core/extensions/go_router_extensions.dart';
 import 'package:classipod/core/models/music_metadata.dart';
 import 'package:classipod/core/navigation/routes.dart';
+import 'package:classipod/core/utils/name_order.dart';
 import 'package:classipod/core/widgets/fast_scroll_indicator.dart';
 import 'package:classipod/features/custom_screen_elements/custom_screen.dart';
 import 'package:classipod/features/music/album/models/album_model.dart';
@@ -118,8 +119,12 @@ class _ArtistAlbumsScreenState extends ConsumerState<_ArtistAlbumSelector>
               wheelScrollIndex: wheelScrollIndex,
               itemCount: displayItems.length + 1,
               itemExtent: displayTileHeight,
-              labelAt: (index) =>
-                  index == 0 ? '' : displayItems[index - 1].albumName,
+              labelAt: (index) => index == 0
+                  ? ''
+                  : sortInitial(
+                      displayItems[index - 1].albumName,
+                      displayItems[index - 1].sortName,
+                    ),
               child: CupertinoScrollbar(
                 controller: scrollController,
                 child: ListView.builder(

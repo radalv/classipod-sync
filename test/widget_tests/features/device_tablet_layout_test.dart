@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:classipod/core/models/music_metadata.dart';
 import 'package:classipod/core/models/playback_shuffle_mode.dart';
+import 'package:classipod/core/sync/song_stats.dart';
+import 'package:classipod/core/sync/sync_data.dart';
 import 'package:classipod/features/device/widgets/device_controls.dart';
 import 'package:classipod/features/device/widgets/device_frame.dart';
 import 'package:classipod/features/device/widgets/device_orientation_policy.dart';
@@ -9,6 +11,7 @@ import 'package:classipod/features/device/widgets/device_screen.dart';
 import 'package:classipod/features/now_playing/models/now_playing_model.dart';
 import 'package:classipod/features/now_playing/provider/now_playing_details_provider.dart';
 import 'package:classipod/features/now_playing/widgets/now_playing_art_panel.dart';
+import 'package:classipod/features/now_playing/widgets/song_stats_bar.dart';
 import 'package:classipod/features/settings/controller/settings_preferences_controller.dart';
 import 'package:classipod/features/settings/models/click_wheel_sensitivity.dart';
 import 'package:classipod/features/settings/models/click_wheel_size.dart';
@@ -36,7 +39,7 @@ class _Details extends NowPlayingDetailsNotifier {
     isPlaying: true,
     nowPlayingType: NowPlayingType.songs,
     currentMetadata: hasSong
-        ? MusicMetadata(trackName: 'One', thumbnailPath: _covers[0])
+        ? MusicMetadata(trackName: 'One', thumbnailPath: _covers[0], rating: 7)
         : null,
     metadataList: const [],
     shuffleMode: PlaybackShuffleMode.off,
@@ -99,6 +102,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     bool hasSong = true,
+    SongStats? stats,
   }) async {
     addTearDown(tester.view.reset);
     resize(tester, size);
@@ -106,6 +110,7 @@ void main() {
       overrides: [
         nowPlayingDetailsProvider.overrideWith(() => _Details(hasSong)),
         settingsPreferencesControllerProvider.overrideWith(_Settings.new),
+        songStatsProvider.overrideWith((ref, song) => stats),
       ],
     );
     addTearDown(container.dispose);
@@ -149,9 +154,18 @@ void main() {
       final art = tester.getRect(
         find.descendant(
           of: find.byType(NowPlayingArtPanel),
-          matching: find.byType(Column),
+          matching: find.byType(AnimatedSwitcher),
         ),
       );
+      final stats = tester.getRect(find.byType(SongStatsBar));
+      // The artwork's reflection is 0.3 of its height.
+      final artBottom = art.top + art.height / 1.3;
+      expect(stats.top, greaterThan(artBottom));
+      expect(
+        stats.center.dy - artBottom,
+        closeTo((art.height / 1.3 * 0.3 + 12 + SongStatsBar.height) / 2, 1),
+      );
+      expect(stats.bottom, lessThan(size.height));
       expect(screen.right, lessThan(middle));
       expect(wheel.right, lessThan(middle));
       expect(screen.bottom, lessThan(wheel.top));
@@ -177,6 +191,34 @@ void main() {
     (container.read(nowPlayingDetailsProvider.notifier) as _Details).next();
     await tester.pumpAndSettle();
     expect(shownCovers(tester), [_covers[1], _covers[1]]);
+  });
+
+  testWidgets('shows the statistics of the song', (tester) async {
+    await mount(
+      tester,
+      landscape,
+      stats: (plays: 42, skips: 3, lastPlayed: DateTime(2026, 12, 24, 17)),
+    );
+    for (final text in ['42', '3', 'Dec 24, 2026', 'Plays', 'Skips']) {
+      expect(find.text(text), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel(RegExp('3.5')), findsOneWidget);
+  });
+
+  testWidgets('songs that are not from the PC show dashes', (tester) async {
+    await mount(tester, landscape);
+    expect(find.text('–'), findsNWidgets(3));
+  });
+
+  test('last played text', () {
+    final now = DateTime(2026, 12, 31, 18);
+    String text(DateTime? date, {int? skips = 0, String locale = 'en'}) =>
+        lastPlayedText((plays: 1, skips: skips, lastPlayed: date), now, locale);
+    expect(text(DateTime(2026, 12, 31, 9, 5)), startsWith('Today 9:05'));
+    expect(text(DateTime(2026, 12, 30, 23)), 'Dec 30, 2026');
+    expect(text(DateTime(2026, 12, 30), locale: 'btx'), 'Dec 30, 2026');
+    expect(text(null), 'Never');
+    expect(text(null, skips: null), '–');
   });
 
   testWidgets('without a song the right half stays empty', (tester) async {

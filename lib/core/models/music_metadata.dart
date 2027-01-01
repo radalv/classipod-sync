@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:audio_service/audio_service.dart';
 import 'package:classipod/core/constants/constants.dart';
 import 'package:classipod/core/utils/artist_name_utils.dart';
+import 'package:classipod/core/utils/name_order.dart';
 import 'package:classipod/features/music/album/models/album_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -108,6 +109,9 @@ class MusicMetadata extends HiveObject {
 
   final String? lyrics;
 
+  /// How iTunes sorts this song. Comes with the PC sync, not saved here.
+  final SortNames sortNames;
+
   MusicMetadata({
     this.serverId,
     this.remoteSongId,
@@ -135,6 +139,7 @@ class MusicMetadata extends HiveObject {
     this.isOnDevice = true,
     this.rating = 0,
     this.lyrics,
+    this.sortNames = SortNames.none,
   });
 
   factory MusicMetadata.fromMap(Map<String, dynamic> map) => MusicMetadata(
@@ -225,6 +230,7 @@ class MusicMetadata extends HiveObject {
     bool? isOnDevice,
     int? rating,
     String? lyrics,
+    SortNames? sortNames,
   }) {
     return MusicMetadata(
       serverId: serverId ?? this.serverId,
@@ -253,6 +259,7 @@ class MusicMetadata extends HiveObject {
       isOnDevice: isOnDevice ?? this.isOnDevice,
       rating: rating ?? this.rating,
       lyrics: lyrics ?? this.lyrics,
+      sortNames: sortNames ?? this.sortNames,
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:classipod/core/extensions/build_context_extensions.dart';
 import 'package:classipod/core/navigation/routes.dart';
+import 'package:classipod/core/utils/name_order.dart';
 import 'package:classipod/core/widgets/display_list_tile.dart';
 import 'package:classipod/core/widgets/empty_state_widget.dart';
 import 'package:classipod/core/widgets/fast_scroll_indicator.dart';
@@ -87,7 +88,13 @@ class _ArtistsSelectionScreenState extends ConsumerState<ArtistsSelectionScreen>
               wheelScrollIndex: wheelScrollIndex,
               itemCount: displayItems.length + 1,
               itemExtent: displayTileHeight,
-              labelAt: (index) => index == 0 ? '' : displayItems[index - 1],
+              labelAt: (index) => index == 0
+                  ? ''
+                  : sortInitial(
+                      displayItems[index - 1],
+                      ref.read(artistSortNamesProvider)[displayItems[index -
+                          1]],
+                    ),
               child: CupertinoScrollbar(
                 controller: scrollController,
                 child: ListView.builder(

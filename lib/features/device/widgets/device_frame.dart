@@ -13,6 +13,13 @@ class DeviceFrame extends ConsumerWidget {
   /// Room for the screen and the largest click wheel.
   static const Size _sideBySideDeviceSize = Size(450, 730);
 
+  /// Behind the album art on tablets, whatever the iPod's color.
+  static const _darkBackground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF2A2A2D), Color(0xFF0C0C0E)],
+  );
+
   final Widget child;
 
   const DeviceFrame({super.key, required this.child});
@@ -36,7 +43,8 @@ class DeviceFrame extends ConsumerWidget {
       ],
     );
 
-    return DecoratedBox(
+    final sideBySide = useSideBySideLayout(size);
+    final deviceCase = DecoratedBox(
       decoration: BoxDecoration(
         color: solidFrameColor,
         image: solidFrameColor == null
@@ -54,95 +62,90 @@ class DeviceFrame extends ConsumerWidget {
               )
             : null,
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            top: 0,
-            child: SizedBox(
-              height: 20,
-              width: size.width,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(blurRadius: 100, spreadRadius: 1)],
+      child: const _EdgeShadows(),
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        if (sideBySide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: ClipRect(child: deviceCase)),
+              const Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(gradient: _darkBackground),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            child: SizedBox(
-              height: 20,
-              width: size.width,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(blurRadius: 100, spreadRadius: 1)],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            child: SizedBox(
-              height: size.height,
-              width: 20,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(blurRadius: 100, spreadRadius: 1)],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 0,
-            child: SizedBox(
-              height: size.height,
-              width: 20,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(blurRadius: 100, spreadRadius: 1)],
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            minimum: const EdgeInsets.fromLTRB(20, 30, 20, 20),
-            child: useSideBySideLayout(size)
-                ? Row(
-                    children: [
-                      Expanded(
-                        // Scaled as one piece, so that the largest wheel fits
-                        // on short tablets too.
-                        child: FittedBox(
-                          child: SizedBox(
-                            width: _sideBySideDeviceSize.width,
-                            height: _sideBySideDeviceSize.height,
-                            child: device,
-                          ),
+            ],
+          )
+        else
+          deviceCase,
+        SafeArea(
+          minimum: const EdgeInsets.fromLTRB(20, 30, 20, 20),
+          child: sideBySide
+              ? Row(
+                  children: [
+                    Expanded(
+                      // Scaled as one piece, so that the largest wheel fits
+                      // on short tablets too.
+                      child: FittedBox(
+                        child: SizedBox(
+                          width: _sideBySideDeviceSize.width,
+                          height: _sideBySideDeviceSize.height,
+                          child: device,
                         ),
                       ),
-                      const SizedBox(width: 40),
-                      const Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 24),
-                          child: NowPlayingArtPanel(),
-                        ),
-                      ),
-                    ],
-                  )
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxHeight: 960,
-                        maxWidth: 450,
-                      ),
-                      child: device,
                     ),
+                    const SizedBox(width: 40),
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 24),
+                        child: NowPlayingArtPanel(),
+                      ),
+                    ),
+                  ],
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 960,
+                      maxWidth: 450,
+                    ),
+                    child: device,
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
+}
+
+/// The dark rim that makes the case look rounded.
+class _EdgeShadows extends StatelessWidget {
+  const _EdgeShadows();
+
+  static const _shadow = SizedBox(
+    width: 20,
+    height: 20,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(blurRadius: 100, spreadRadius: 1)],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => const Stack(
+    fit: StackFit.expand,
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(top: 0, left: 0, right: 0, child: _shadow),
+      Positioned(bottom: 0, left: 0, right: 0, child: _shadow),
+      Positioned(left: 0, top: 0, bottom: 0, child: _shadow),
+      Positioned(right: 0, top: 0, bottom: 0, child: _shadow),
+    ],
+  );
 }

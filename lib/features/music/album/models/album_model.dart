@@ -60,6 +60,10 @@ class AlbumModel {
     return (artists.isEmpty ? artistNames : artists.first).trim().toLowerCase();
   }
 
+  /// The name iTunes sorts this album by, when it isn't [albumName].
+  String? get sortName =>
+      albumSongs.map((song) => song.sortNames.album).nonNulls.firstOrNull;
+
   bool isOnDevice() {
     return albumSongs.first.isOnDevice;
   }

@@ -80,6 +80,7 @@ class PcSyncController extends Notifier<PcSyncView> {
 
   Future<void> _init() async {
     final data = await SyncStore.load();
+    if (!ref.mounted) return;
     _data = data;
     _engine = SyncEngine(
       data,
@@ -104,8 +105,7 @@ class PcSyncController extends Notifier<PcSyncView> {
       busy: _busy,
       progress: _progress,
       message: _message ?? d.lastResult,
-      messageIsError:
-          _error || (d.lastResult != null && d.lastResult != 'ok'),
+      messageIsError: _error || (d.lastResult != null && d.lastResult != 'ok'),
       lastSync: d.lastSync,
       songsFromPc: d.files.length,
       playlistsFromPc: d.playlists.length,
@@ -168,6 +168,7 @@ class PcSyncController extends Notifier<PcSyncView> {
     _publish();
     final ratingsBefore = mapEquals<String, int>;
     final oldRatings = Map<String, int>.of(data.ratings);
+    final oldSortNames = data.sortNames;
     final oldPlaylists = data.playlists
         .map((p) => '${p.name}:${p.paths.join('|')}')
         .join('\n');
@@ -198,6 +199,7 @@ class PcSyncController extends Notifier<PcSyncView> {
           .join('\n');
       if (r.changedFiles ||
           !ratingsBefore(oldRatings, data.ratings) ||
+          !mapEquals(oldSortNames, data.sortNames) ||
           playlistsNow != oldPlaylists) {
         _reloadLibrary();
       }
@@ -314,6 +316,14 @@ class PcSyncController extends Notifier<PcSyncView> {
     if (engine.record(song.filePath, outcome)) _saveSoon();
   }
 
+  /// Null when the song didn't come from the PC.
+  SongStats? statsOf(MusicMetadata song) {
+    final data = _data;
+    final path = data?.relativePath(song.filePath);
+    final id = path == null ? null : data!.idForPath(path);
+    return id == null ? null : data!.statsFor(id);
+  }
+
   void onRatingChanged(MusicMetadata song) {
     final engine = _engine;
     if (engine == null || song.isSubsonic) return;
@@ -348,9 +358,7 @@ class PcSyncController extends Notifier<PcSyncView> {
         final library = await ref.read(filteredAudioFilesProvider.future);
         final byId = {for (final s in library) s.identity: s};
         final now = ref.read(nowPlayingDetailsProvider);
-        final fresh = [
-          for (final s in now.metadataList) byId[s.identity] ?? s,
-        ];
+        final fresh = [for (final s in now.metadataList) byId[s.identity] ?? s];
         if (!listEquals(fresh, now.metadataList)) {
           ref.read(nowPlayingDetailsProvider.notifier).reconcileMetadata(fresh);
           await ref.read(libraryAudioHandlerProvider).reconcileSongs(fresh);
@@ -370,9 +378,8 @@ class PcSyncController extends Notifier<PcSyncView> {
   static Future<String?> _phoneId() async {
     if (!Platform.isAndroid) return null;
     try {
-      return await const MethodChannel(
-        'classipod/pc_sync',
-      ).invokeMethod<String>('phoneId');
+      return await const MethodChannel('classipod/pc_sync')
+          .invokeMethod<String>('phoneId');
     } catch (_) {
       return null;
     }

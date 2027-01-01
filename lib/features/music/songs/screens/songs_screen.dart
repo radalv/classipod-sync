@@ -3,6 +3,7 @@ import 'package:classipod/core/extensions/go_router_extensions.dart';
 import 'package:classipod/core/models/music_metadata.dart';
 import 'package:classipod/core/navigation/routes.dart';
 import 'package:classipod/core/services/audio_player_service.dart';
+import 'package:classipod/core/utils/name_order.dart';
 import 'package:classipod/core/widgets/empty_state_widget.dart';
 import 'package:classipod/core/widgets/fast_scroll_indicator.dart';
 import 'package:classipod/features/custom_screen_elements/custom_screen.dart';
@@ -86,9 +87,10 @@ class _SongsScreenState extends ConsumerState<SongsScreen> with CustomScreen {
               wheelScrollIndex: wheelScrollIndex,
               itemCount: displayItems.length,
               itemExtent: displayTileHeight,
-              labelAt: (index) =>
-                  displayItems[index].trackName ??
-                  context.localization.unknownSong,
+              labelAt: (index) => sortInitial(
+                displayItems[index].getTrackName,
+                displayItems[index].sortNames.name,
+              ),
               child: CupertinoScrollbar(
                 controller: scrollController,
                 child: ListView.builder(

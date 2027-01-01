@@ -106,6 +106,52 @@ void main() {
     expect(await engine.uploadStats(pc), 0);
   });
 
+  test('shown numbers are iTunes\' plus what happened since', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      await req.drain<void>();
+      req.response.write('{}');
+      await req.response.close();
+    });
+    addTearDown(server.close);
+    final old = DateTime.utc(2026, 12, 1);
+    final now = DateTime.utc(2026, 12, 31, 18);
+    final data = SyncData()
+      ..musicFolder = '/m'
+      ..token = 't'
+      ..files = {'a.mp3': const SyncedFile('1', 1)}
+      ..playCounts = {'1': 9, '2': 4}
+      ..skipCounts = {'1': 2}
+      ..playDates = {'1': old};
+    final engine = SyncEngine(data, save: () async {});
+    addTearDown(engine.close);
+    expect(data.statsFor('1'), (plays: 9, skips: 2, lastPlayed: old));
+    // Data saved by an older version has no skips.
+    expect(data.statsFor('2'), (plays: 4, skips: null, lastPlayed: null));
+
+    engine
+      ..record('/m/a.mp3', PlayOutcome.play, at: now)
+      ..record('/m/a.mp3', PlayOutcome.skip, at: now);
+    final expected = (plays: 10, skips: 3, lastPlayed: now);
+    expect(data.statsFor('1'), expected);
+    expect(SyncData.decode(data.encode()).statsFor('1'), expected);
+
+    // Sent, but the new manifest isn't here yet: the numbers stay.
+    await engine.uploadStats(
+      FoundPc(
+        host: '127.0.0.1',
+        port: server.port,
+        pcId: 'pc',
+        name: 'PC',
+        pairing: false,
+        viaUsb: true,
+      ),
+    );
+    expect(data.log, isEmpty);
+    expect(data.statsFor('1'), expected);
+    expect(SyncData.decode(data.encode()).statsFor('1'), expected);
+  });
+
   test('relativePath stays inside the music folder', () {
     final data = SyncData()..musicFolder = '/m/PC/';
     expect(data.relativePath('/m/PC/a/b.mp3'), 'a/b.mp3');

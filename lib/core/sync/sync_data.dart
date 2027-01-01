@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:classipod/core/utils/name_order.dart';
+
 /// Plays, skips and rating changes for one PC song since the last upload.
 class PendingStat {
   int plays;
@@ -56,6 +58,10 @@ class PendingStat {
   );
 }
 
+/// What the phone shows for a PC song.
+/// [skips] is null until a sync has brought iTunes' count.
+typedef SongStats = ({int plays, int? skips, DateTime? lastPlayed});
+
 /// A file this phone got from the PC.
 class SyncedFile {
   final String id;
@@ -90,9 +96,14 @@ class SyncData {
   String? openBatchId;
   Map<String, PendingStat> openBatch = {};
 
-  /// From the last manifest: id -> rating (0-100) and play count.
+  /// From the last manifest, by id: rating (0-100), counts and last play.
   Map<String, int> ratings = {};
   Map<String, int> playCounts = {};
+  Map<String, int> skipCounts = {};
+  Map<String, DateTime> playDates = {};
+
+  /// Only songs that iTunes sorts by another name than the one shown.
+  Map<String, SortNames> sortNames = {};
   List<PcPlaylist> playlists = [];
 
   /// .m3u files this app wrote, so it can remove stale ones.
@@ -126,6 +137,36 @@ class SyncData {
     return r == null ? null : (r / 10).round().clamp(0, 10);
   }
 
+  /// iTunes' numbers plus what the PC hasn't confirmed yet.
+  SongStats statsFor(String id) {
+    final sum = PendingStat(
+      plays: playCounts[id] ?? 0,
+      skips: skipCounts[id] ?? 0,
+      lastPlayed: playDates[id],
+    );
+    for (final pending in [openBatch[id], log[id]]) {
+      if (pending != null) sum.merge(pending);
+    }
+    return (
+      plays: sum.plays,
+      skips: skipCounts.containsKey(id) ? sum.skips : null,
+      lastPlayed: sum.lastPlayed,
+    );
+  }
+
+  /// The PC has these now: count them in until the next manifest arrives,
+  /// so that the numbers don't drop during a sync.
+  void addConfirmed(Map<String, PendingStat> batch) {
+    for (final MapEntry(key: id, value: sent) in batch.entries) {
+      playCounts[id] = (playCounts[id] ?? 0) + sent.plays;
+      if (skipCounts[id] case final skips?) skipCounts[id] = skips + sent.skips;
+      if (PendingStat._later(playDates[id], sent.lastPlayed) case final date?) {
+        playDates[id] = date;
+      }
+      if (sent.rating case final rating?) ratings[id] = rating;
+    }
+  }
+
   void forgetPc() {
     pcId = pcName = token = deviceId = lastHost = null;
     openBatchId = null;
@@ -151,6 +192,11 @@ class SyncData {
     'openBatch': {for (final e in openBatch.entries) e.key: e.value.toJson()},
     'ratings': ratings,
     'playCounts': playCounts,
+    'skipCounts': skipCounts,
+    'playDates': {
+      for (final e in playDates.entries) e.key: PendingStat._date(e.value),
+    },
+    'sortNames': {for (final e in sortNames.entries) e.key: e.value.toList()},
     'playlists': [
       for (final p in playlists) {'name': p.name, 'paths': p.paths},
     ],
@@ -197,6 +243,17 @@ class SyncData {
       ..playCounts = (j['playCounts'] as Map? ?? {}).map(
         (k, v) => MapEntry(k as String, (v as num).toInt()),
       )
+      ..skipCounts = (j['skipCounts'] as Map? ?? {}).map(
+        (k, v) => MapEntry(k as String, (v as num).toInt()),
+      )
+      ..playDates = {
+        for (final e in (j['playDates'] as Map? ?? {}).entries)
+          e.key as String: ?DateTime.tryParse(e.value as String? ?? ''),
+      }
+      ..sortNames = {
+        for (final e in (j['sortNames'] as Map? ?? {}).entries)
+          e.key as String: SortNames.fromList(e.value as List),
+      }
       ..playlists = [
         for (final p in j['playlists'] as List? ?? [])
           PcPlaylist(
